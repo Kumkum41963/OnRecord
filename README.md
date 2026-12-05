@@ -95,3 +95,117 @@ Imagine a Passport + Visa needed together to enter a country.
 Does that analogy make the pieces click better? If you want, we can walk through:
 A super short code example without all the extra boilerplateHow to actually save and find a record using that composite key
 Let me know what would help next!
+
+
+
+lazy loading
+JPA 
+Hibernate
+
+# ActivityParticipant – Hibernate Mapping Issue
+
+## 1. Problem kya thi?
+
+Mere project mein `Activity` aur `Participant` ke beech many-to-many relationship tha.
+
+Ek outing mein multiple activities ho sakti hain aur multiple participants ho sakte hain. Mujhe track karna tha ki kis activity mein kaun-kaun se participants involved hain.
+
+Iske liye maine `ActivityParticipant` naam ki junction entity banayi.
+
+Is table mein:
+- `activity_id`
+- `participant_id`
+- `outing_id`
+- `input_type`
+- `input_value`
+- `share_amount`
+
+Maine `activity_id` aur `participant_id` ko composite primary key banaya.
+
+Saath hi, database mein do composite foreign keys banayi:
+- `(activity_id, outing_id)` → `activities`
+- `(participant_id, outing_id)` → `participants`
+
+Iska purpose tha ensure karna ki Activity aur Participant dono same outing se belong karein.
+
+## 2. Issue Hibernate mein kyun aa rahi thi?
+
+Initially, maine `ActivityParticipant` mein dono associations ko `@ManyToOne`, `@MapsId` aur `@JoinColumns` se map kiya.
+
+Dono associations mein `outing_id` bhi reference ho raha tha.
+
+Matlab same `outing_id` column ko Hibernate ke through do different associations se map kar rahi thi.
+
+Isse duplicate writable-column mapping ka conflict aaya.
+
+## 3. Humne kya-kya explore kiya?
+
+**Step 1: Composite key check ki**
+
+Maine `ActivityParticipantId` check kiya. Usmein sirf `activity_id` aur `participant_id` rakhe, kyunki ye dono milkar junction table ki primary key banate hain.
+
+**Step 2: Associations simplify karne ki koshish ki**
+
+Humne `outing_id` ko dono associations se remove karne aur ek association mein read-only karne ka approach explore kiya.
+
+Lekin `@MapsId` ke saath mixed `insertable` configuration ki wajah se Hibernate ne error diya:
+
+`Column mappings for property 'id.participant' mix insertable with 'insertable=false'`
+
+**Step 3: Parent entities aur database schema inspect kiya**
+
+Maine `Activity.java`, `Participant.java` aur SQL table definition check ki.
+
+Tab clear hua:
+- Activity ki apni primary key `activity_id` hai.
+- Participant ki apni primary key `participant_id` hai.
+- Dono mein `outing_id` already foreign key ke through present hai.
+- Database mein composite foreign keys same outing ki consistency enforce kar rahi hain.
+
+## 4. Final solution kya implement kiya?
+
+Maine JPA mapping ko simplify kiya.
+
+- `ActivityParticipantId` mein sirf `activityId` aur `participantId` rakhe.
+- `ActivityParticipant` mein Activity aur Participant ko unki respective primary keys se simple `@ManyToOne` associations ke through map kiya.
+- `outing_id` ko ek separate `Long` field ke roop mein map kiya.
+- Existing database column aur dono composite foreign keys preserve ki.
+
+Isse same `outing_id` column ko dono entity associations ke through writable map karne ki zarurat nahi rahi.
+
+## 5. Same outing validation kaise ki?
+
+Maine `ActivityParticipantService.java` naam ki ek nayi file `service` package mein create ki.
+
+Usmein Activity aur Participant ki outing IDs compare ki:
+
+```java
+if (!activity.getOuting().getOutingId()
+        .equals(participant.getOuting().getOutingId())) {
+    throw new IllegalArgumentException(
+        "Activity and participant must belong to the same outing"
+    );
+}
+```
+
+Agar dono different outings ke hain toh error throw hota hai.
+
+Agar same outing ke hain toh `ActivityParticipant` object create hota hai.
+
+## 6. Final outcome
+
+Maine application restart karke verify kiya aur Spring Boot application successfully start ho gayi.
+
+Is issue se mujhe samajh aaya ki database relationships aur JPA entity mappings ko carefully align karna zaroori hai. Especially composite keys, `@MapsId`, foreign keys aur shared column mappings ke case mein.
+
+---
+
+## Interview mein short answer
+
+I was implementing a many-to-many relationship between Activity and Participant using a junction entity called ActivityParticipant.
+
+I initially mapped both associations using composite joins involving `outing_id`, which caused a duplicate writable-column mapping conflict in Hibernate.
+
+After inspecting my database schema and parent entity mappings, I simplified the JPA associations to reference Activity and Participant through their respective primary keys. I mapped `outing_id` separately as a normal field and preserved the composite foreign keys in PostgreSQL to maintain same-outing integrity.
+
+I also added service-layer validation to ensure that an Activity and Participant belong to the same outing before creating their association.

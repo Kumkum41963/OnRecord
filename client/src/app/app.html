@@ -1,0 +1,148 @@
+﻿<div class="page">
+  <header class="topbar">
+    <div>
+      <h1>OnRecord</h1>
+      <p class="subtitle">Simple Expense & Split Tracker</p>
+    </div>
+    <div class="outing-bar">
+      <select [(ngModel)]="selectedOutingId" (change)="onOutingChange()">
+        <option [ngValue]="null">-- Outing chuno --</option>
+        <option *ngFor="let o of outings" [ngValue]="o.outingId">
+          {{ o.outingName }} (#{{ o.outingId }})
+        </option>
+      </select>
+      <input
+        type="text"
+        [(ngModel)]="newOutingName"
+        placeholder="Nayi outing ka naam"
+        (keyup.enter)="createOuting()"
+      />
+      <button type="button" (click)="createOuting()">+ Outing</button>
+    </div>
+  </header>
+  <div *ngIf="errorMessage" class="alert error">{{ errorMessage }}</div>
+  <div *ngIf="statusMessage" class="alert ok">{{ statusMessage }}</div>
+  <main class="grid" *ngIf="selectedOutingId !== null">
+    <section class="card">
+      <h2>Participants</h2>
+      <div class="row">
+        <input
+          type="text"
+          [(ngModel)]="newParticipantName"
+          placeholder="Naam likho"
+          (keyup.enter)="addParticipant()"
+        />
+        <button type="button" (click)="addParticipant()">Add</button>
+      </div>
+      <ul class="list" *ngIf="participants.length > 0; else noPart">
+        <li *ngFor="let p of participants">
+          <span>{{ p.participantName }}</span>
+          <span class="muted">#{{ p.participantId }}</span>
+        </li>
+      </ul>
+      <ng-template #noPart>
+        <p class="muted">Abhi koi participant nahi hai.</p>
+      </ng-template>
+    </section>
+    <section class="card">
+      <h2>Add Expense</h2>
+      <div class="form-grid">
+        <label>
+          <span>Expense Name</span>
+          <input type="text" [(ngModel)]="activityName" placeholder="Dinner / Cab / Tickets" />
+        </label>
+        <label>
+          <span>Total Cost</span>
+          <input type="number" [(ngModel)]="totalCost" placeholder="0" min="1" step="0.01" />
+        </label>
+        <label>
+          <span>Paid By</span>
+          <select [(ngModel)]="paidById">
+            <option *ngFor="let p of participants" [ngValue]="p.participantId">
+              {{ p.participantName }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>Split Type</span>
+          <select [(ngModel)]="splitType">
+            <option value="EQUAL">EQUAL</option>
+            <option value="PERCENTAGE">PERCENTAGE</option>
+            <option value="CUSTOM">CUSTOM</option>
+          </select>
+        </label>
+      </div>
+      <div *ngIf="splitType === 'EQUAL'" class="box">
+        <p class="small-label">Kaun-kaun equal share mein hai:</p>
+        <div class="chips">
+          <label class="chip" *ngFor="let p of participants">
+            <input type="checkbox" [(ngModel)]="selectedParticipantIds[p.participantId]" />
+            <span>{{ p.participantName }}</span>
+          </label>
+        </div>
+      </div>
+      <div *ngIf="splitType === 'PERCENTAGE'" class="box">
+        <label>
+          <span>Payer Percentage (0 - 100)</span>
+          <input type="number" [(ngModel)]="splitPercentage" min="0" max="100" step="0.01" />
+        </label>
+        <p class="small-label">Baaki share bache hue participants mein divide hoga:</p>
+        <div class="chips">
+          <label class="chip" *ngFor="let p of participants">
+            <input type="checkbox" [(ngModel)]="selectedParticipantIds[p.participantId]" />
+            <span>{{ p.participantName }}</span>
+          </label>
+        </div>
+      </div>
+      <div *ngIf="splitType === 'CUSTOM'" class="box">
+        <p class="small-label">Har participant ka custom input:</p>
+        <div class="custom-row" *ngFor="let p of participants">
+          <span>{{ p.participantName }}</span>
+          <select [(ngModel)]="customInputs[p.participantId].inputType">
+            <option value="FIXED">FIXED</option>
+            <option value="PERCENTAGE">PERCENTAGE</option>
+          </select>
+          <input
+            type="number"
+            [(ngModel)]="customInputs[p.participantId].inputValue"
+            placeholder="Value"
+            min="0"
+            step="0.01"
+          />
+        </div>
+      </div>
+      <button type="button" class="primary" (click)="createActivity()">Save Expense</button>
+    </section>
+    <section class="card">
+      <h2>Balances</h2>
+      <div class="balance-item" *ngFor="let b of balances">
+        <div>
+          <strong>{{ b.participantName }}</strong>
+          <div class="muted small">Paid: {{ b.paid }} | Owed: {{ b.owed }}</div>
+        </div>
+        <span
+          class="badge"
+          [class.pos]="b.netBalance > 0"
+          [class.neg]="b.netBalance < 0"
+        >
+          {{ b.netBalance > 0 ? '+' : '' }}{{ b.netBalance }}
+        </span>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Activities</h2>
+      <div class="activity-item" *ngFor="let a of activities">
+        <div class="activity-top">
+          <strong>{{ a.activityName }}</strong>
+          <span>{{ a.totalCost }} ({{ a.splitType }})</span>
+        </div>
+        <div class="muted small">Paid by {{ a.paidByName }}</div>
+        <ul class="shares">
+          <li *ngFor="let s of a.shares">
+            {{ s.participantName }}: <strong>{{ s.shareAmount }}</strong>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</div>
